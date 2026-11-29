@@ -12,10 +12,23 @@
   Render config pointing at transport_remote.json. Same camera/fps as
   physics.json.
 
+- `configs/transport_jpeg.json`
+  Local JPEG testing config. Same endpoints as transport.json with
+  `"image_transport": "jpeg"`.
+
 ### Modified files
 
 - `pyproject.toml`
   Version bump 0.2.0 → 0.25.0.
+
+- `isaac/transport.py`
+  Publisher accepts `image_transport` param and passes `transport=` to
+  unified FrameWriter. Import changed from `shm.FrameWriter` to
+  `transport.FrameWriter`.
+
+- `isaac/main.py`
+  Added `--image-transport` CLI flag (shm|jpeg). Reads `image_transport`
+  from transport config JSON with fallback to shm. Passes mode to Publisher.
 
 ## 0.2-alice (changes from 0.1-alice)
 

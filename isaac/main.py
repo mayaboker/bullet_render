@@ -31,6 +31,8 @@ def main():
                         help='Red truck origin in Bullet metres; default is 40 0 0')
     parser.add_argument('--seconds', type=float,
                         help='Exit after this many seconds after initialization')
+    parser.add_argument('--image-transport', choices=['shm', 'jpeg'], default=None,
+                        help='Image transport mode (default: from config, fallback shm)')
     args = parser.parse_args()
 
     from bullet_simulation_protocol import load_transport
@@ -45,6 +47,7 @@ def main():
     except ValueError as error:
         parser.error(str(error))
     profile = load_transport(args.transport_config)
+    image_transport = args.image_transport or profile.get('image_transport', 'shm')
 
     from isaacsim import SimulationApp
     experience = Path(os.environ['EXP_PATH']) / 'isaacsim.exp.base.zero_delay.kit'
@@ -112,7 +115,8 @@ def main():
                     if test is not None and test[:, :, :3].max() > 0:
                         break
                 publisher = Publisher(profile['image_endpoint'],
-                                     dict(width_px=width, height_px=height))
+                                     dict(width_px=width, height_px=height),
+                                     image_transport=image_transport)
                 receiver.flush()
                 print('Isaac renderer: camera ready', flush=True)
                 continue
@@ -135,7 +139,7 @@ def main():
             captures += 1
             published += int(accepted)
             if published == 1:
-                print(f'Isaac renderer: streaming on {profile["image_endpoint"]}', flush=True)
+                print(f'Isaac renderer: streaming on {profile["image_endpoint"]} ({image_transport})', flush=True)
             now = time.monotonic()
             if now - last_stats >= 5:
                 print('Isaac camera stats:', dict(captures=captures, published=published,

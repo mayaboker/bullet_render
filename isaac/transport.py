@@ -10,7 +10,8 @@ import time
 
 import zmq
 
-from bullet_image_transport.shm import FrameWriter, MAX_IMAGE_BYTES
+from bullet_image_transport.shm import MAX_IMAGE_BYTES
+from bullet_image_transport.transport import FrameWriter
 
 
 CONFIG = b'camera/front/camera_info'
@@ -113,7 +114,7 @@ class Receiver:
 
 
 class Publisher:
-    def __init__(self, endpoint, camera):
+    def __init__(self, endpoint, camera, *, image_transport='shm'):
         self.context = zmq.Context()
         self.socket = self.context.socket(zmq.PUB)
         self.writer = None
@@ -121,7 +122,8 @@ class Publisher:
             self.socket.setsockopt(zmq.LINGER, 0)
             self.socket.setsockopt(zmq.SNDHWM, 8)
             self.socket.bind(endpoint)
-            self.writer = FrameWriter(camera['width_px'], camera['height_px'])
+            self.writer = FrameWriter(camera['width_px'], camera['height_px'],
+                                      transport=image_transport)
         except BaseException:
             self.close()
             raise
