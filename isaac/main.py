@@ -31,6 +31,8 @@ def main():
                         help='Red truck origin in Bullet metres; default is 40 0 0')
     parser.add_argument('--seconds', type=float,
                         help='Exit after this many seconds after initialization')
+    parser.add_argument('--target-usd', type=Path,
+                        help='USD file to use as the target object instead of the default red boxes')
     parser.add_argument('--image-transport', choices=['shm', 'jpeg'], default=None,
                         help='Image transport mode (default: from config, fallback shm)')
     args = parser.parse_args()
@@ -69,7 +71,7 @@ def main():
         from isaac.camera import Camera
         from isaac.scene import Scene, DroneMarker, FRONT_CAMERA
         from isaac.transport import Receiver, Publisher, camera_pose
-        scene = Scene(args.world, args.target)
+        scene = Scene(args.world, args.target, target_usd=args.target_usd)
         if not args.headless:
             try:
                 marker = DroneMarker()

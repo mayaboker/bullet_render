@@ -17,7 +17,7 @@ def main_viewport():
 
 
 class Scene:
-    def __init__(self, world=None, target_position=DEFAULT_TARGET_M):
+    def __init__(self, world=None, target_position=DEFAULT_TARGET_M, target_usd=None):
         import omni.usd
         from pxr import UsdGeom, UsdLux
         self.context = omni.usd.get_context()
@@ -33,8 +33,12 @@ class Scene:
         UsdGeom.Xform.Define(self.stage, '/World/Bullet')
         target = UsdGeom.Xform.Define(self.stage, '/World/Bullet/RedTruck')
         self.target_translate = target.AddTranslateOp()
-        for name, centre, size, colour in TRUCK_PARTS:
-            self.box('/World/Bullet/RedTruck/' + name, centre, size, colour)
+        self._has_target_usd = target_usd is not None
+        if self._has_target_usd:
+            self._load_target_usd(target_usd)
+        else:
+            for name, centre, size, colour in TRUCK_PARTS:
+                self.box('/World/Bullet/RedTruck/' + name, centre, size, colour)
         self.set_target(target_position)
         drone = UsdGeom.Xform.Define(self.stage, '/World/Bullet/Drone')
         self.drone_translate = drone.AddTranslateOp()
@@ -49,6 +53,8 @@ class Scene:
         self.last_position = (0, 0, .015)
         if world:
             self.load_world(world)
+            if self._has_target_usd:
+                self._snap_target_to_surface()
 
     def box(self, path, position, size, colour):
         from pxr import Gf, Sdf, UsdGeom, UsdShade
@@ -65,6 +71,41 @@ class Scene:
         shader.CreateInput('roughness', Sdf.ValueTypeNames.Float).Set(0.7)
         material.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), 'surface')
         UsdShade.MaterialBindingAPI.Apply(cube.GetPrim()).Bind(material)
+
+    def _load_target_usd(self, usd_path):
+        from pxr import Gf, Usd, UsdGeom
+        usd_path = Path(usd_path).expanduser().resolve()
+        if not usd_path.is_file():
+            raise ValueError(f'Target USD file does not exist: {usd_path}')
+        source = Usd.Stage.Open(str(usd_path))
+        if source is None or not source.GetDefaultPrim():
+            raise ValueError(f'Target USD needs a valid default prim: {usd_path}')
+        units = UsdGeom.GetStageMetersPerUnit(source)
+        axis = UsdGeom.GetStageUpAxis(source)
+        bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), ['default', 'render'])
+        bbox = bbox_cache.ComputeWorldBound(source.GetDefaultPrim()).ComputeAlignedRange()
+        if axis == 'Y':
+            bottom_local = bbox.GetMin()[1] * units
+        else:
+            bottom_local = bbox.GetMin()[2] * units
+        model_path = '/World/Bullet/RedTruck/Model'
+        model = UsdGeom.Xform.Define(self.stage, model_path)
+        model.AddTranslateOp().Set(Gf.Vec3d(0, 0, -bottom_local))
+        model.AddScaleOp().Set(Gf.Vec3d(units))
+        if axis == 'Y':
+            model.AddRotateXOp().Set(90)
+        content = model.GetPrim()
+        if not content.GetReferences().AddReference(str(usd_path), source.GetDefaultPrim().GetPath()):
+            raise ValueError(f'Could not compose USD reference: {usd_path}')
+
+    def _snap_target_to_surface(self):
+        from pxr import Gf
+        x, y, _ = self.target_position
+        result = self.surface_height(x, y)
+        if result is not None:
+            z, prim_path = result
+            self.set_target((x, y, z))
+            print(f'Target snapped to surface z={z:.3f} m ({prim_path})', flush=True)
 
     def set_target(self, position):
         from pxr import Gf

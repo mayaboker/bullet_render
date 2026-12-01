@@ -96,7 +96,24 @@
   Captures one frame from the running Isaac renderer and reports the truck's
   HSV range. Used for tuning bullet_visual color detection thresholds.
 
+### New features — custom target USD
+
+- `--target-usd` option on `isaac/main.py`: load a custom USD model as the
+  target object instead of the default red box primitives. The model is
+  referenced under `/World/Bullet/RedTruck/Model` with automatic unit
+  scaling and Y→Z axis rotation. When a `--world` is also loaded, the
+  target auto-snaps to the road surface height via `surface_height()`.
+
 ### Modified files
+
+- `isaac/scene.py`
+  Scene.__init__ accepts optional `target_usd` path. New `_load_target_usd()`
+  loads a USD reference with bounding-box-based ground alignment. New
+  `_snap_target_to_surface()` places the target on the world surface after
+  the environment loads.
+
+- `isaac/main.py`
+  Added `--target-usd` CLI argument, passed through to Scene constructor.
 
 - `pyproject.toml`
   Updated description to include Isaac Sim. Added `isaac` dependency group
