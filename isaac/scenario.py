@@ -23,10 +23,12 @@ def vector(value):
     return tuple(value)
 
 
-def truck_bounds(position):
+def truck_bounds(position, target_scale=1.0):
     position = vector(position)
-    return [(tuple(position[i] + centre[i] - size[i] / 2 for i in range(3)),
-             tuple(position[i] + centre[i] + size[i] / 2 for i in range(3)))
+    if not math.isfinite(target_scale) or target_scale <= 0:
+        raise ValueError('target_scale must be positive and finite')
+    return [(tuple(position[i] + centre[i] * target_scale - size[i] * target_scale / 2 for i in range(3)),
+             tuple(position[i] + centre[i] * target_scale + size[i] * target_scale / 2 for i in range(3)))
             for _, centre, size, _ in TRUCK_PARTS]
 
 
@@ -66,12 +68,13 @@ def sphere_sweep(start, finish, bounds, radius=DRONE_RADIUS_M):
 
 class ContactSession:
     """Pure geometry plus retry/confirmation state for one renderer controller."""
-    def __init__(self, controller_id, position=DEFAULT_TARGET_M):
+    def __init__(self, controller_id, position=DEFAULT_TARGET_M, target_scale=1.0):
         self.controller_id = controller_id
+        self.target_scale = target_scale
         self.set_target(position)
 
     def set_target(self, position):
-        self.bounds = truck_bounds(position)
+        self.bounds = truck_bounds(position, self.target_scale)
         self.identity = None
         self.previous = self.pending = None
         self.started = self.retry = 0.0

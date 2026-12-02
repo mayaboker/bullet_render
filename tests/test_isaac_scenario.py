@@ -67,3 +67,15 @@ def test_stale_foreign_and_long_gap_do_not_create_false_sweeps():
     contact.observe(pose([35, 0, 2], now=13), current, 13)
     contact.observe(pose([45, 0, 2], step=2, now=15), current, 15)
     assert contact.tick(15) == (None, False)
+
+
+def test_contact_bounds_scale_uniformly():
+    from isaac.scenario import truck_bounds
+
+    normal = truck_bounds((40, 0, 0))
+    scaled = truck_bounds((40, 0, 0), target_scale=2.0)
+
+    for normal_bounds, scaled_bounds in zip(normal, scaled):
+        normal_size = tuple(b - a for a, b in zip(*normal_bounds))
+        scaled_size = tuple(b - a for a, b in zip(*scaled_bounds))
+        assert scaled_size == pytest.approx(tuple(value * 2.0 for value in normal_size))

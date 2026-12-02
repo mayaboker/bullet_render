@@ -1,5 +1,6 @@
 """Isaac Sim 6.2 render-only backend. Launch with Isaac's python.sh."""
 import argparse
+import math
 import os
 from pathlib import Path
 import sys
@@ -33,6 +34,8 @@ def main():
                         help='Exit after this many seconds after initialization')
     parser.add_argument('--target-usd', type=Path,
                         help='USD file to use as the target object instead of the default red boxes')
+    parser.add_argument('--target-scale', type=float, default=1.0,
+                        help='Uniform target scale factor; must be positive and finite')
     parser.add_argument('--image-transport', choices=['shm', 'jpeg'], default=None,
                         help='Image transport mode (default: from config, fallback shm)')
     args = parser.parse_args()
@@ -48,6 +51,8 @@ def main():
         spawn_offset = preset.get('spawn_m', [0, 0, 0])
     except ValueError as error:
         parser.error(str(error))
+    if not math.isfinite(args.target_scale) or args.target_scale <= 0:
+        parser.error('--target-scale must be positive and finite')
     profile = load_transport(args.transport_config)
     image_transport = args.image_transport or profile.get('image_transport', 'shm')
 
@@ -71,7 +76,8 @@ def main():
         from isaac.camera import Camera
         from isaac.scene import Scene, DroneMarker, FRONT_CAMERA
         from isaac.transport import Receiver, Publisher, camera_pose
-        scene = Scene(args.world, args.target, target_usd=args.target_usd)
+        scene = Scene(args.world, args.target, target_usd=args.target_usd,
+                      target_scale=args.target_scale)
         if not args.headless:
             try:
                 marker = DroneMarker()
@@ -100,7 +106,6 @@ def main():
             pose, received = sample
             capture_started = time.monotonic()
             if camera is None:
-                import math
                 config = receiver.config
                 ci = config['camera_info']
                 width, height = ci['width'], ci['height']

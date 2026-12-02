@@ -1,6 +1,7 @@
 """In-memory USD world, target and spectator-only camera marker."""
 from pathlib import Path
 import re
+import math
 
 from isaac.scenario import DEFAULT_TARGET_M, TRUCK_PARTS, vector
 from isaac.surface import box_triangles, fan_triangles, heights_at
@@ -17,7 +18,9 @@ def main_viewport():
 
 
 class Scene:
-    def __init__(self, world=None, target_position=DEFAULT_TARGET_M, target_usd=None):
+    def __init__(self, world=None, target_position=DEFAULT_TARGET_M, target_usd=None, target_scale=1.0):
+        if not math.isfinite(target_scale) or target_scale <= 0:
+            raise ValueError('target_scale must be positive and finite')
         import omni.usd
         from pxr import UsdGeom, UsdLux
         self.context = omni.usd.get_context()
@@ -33,12 +36,15 @@ class Scene:
         UsdGeom.Xform.Define(self.stage, '/World/Bullet')
         target = UsdGeom.Xform.Define(self.stage, '/World/Bullet/RedTruck')
         self.target_translate = target.AddTranslateOp()
+        self.target_scale = target_scale
         self._has_target_usd = target_usd is not None
         if self._has_target_usd:
             self._load_target_usd(target_usd)
         else:
             for name, centre, size, colour in TRUCK_PARTS:
-                self.box('/World/Bullet/RedTruck/' + name, centre, size, colour)
+                scaled_centre = tuple(value * target_scale for value in centre)
+                scaled_size = tuple(value * target_scale for value in size)
+                self.box('/World/Bullet/RedTruck/' + name, scaled_centre, scaled_size, colour)
         self.set_target(target_position)
         drone = UsdGeom.Xform.Define(self.stage, '/World/Bullet/Drone')
         self.drone_translate = drone.AddTranslateOp()
@@ -91,7 +97,7 @@ class Scene:
         model_path = '/World/Bullet/RedTruck/Model'
         model = UsdGeom.Xform.Define(self.stage, model_path)
         model.AddTranslateOp().Set(Gf.Vec3d(0, 0, -bottom_local))
-        model.AddScaleOp().Set(Gf.Vec3d(units))
+        model.AddScaleOp().Set(Gf.Vec3d(units * self.target_scale))
         if axis == 'Y':
             model.AddRotateXOp().Set(90)
         content = model.GetPrim()
